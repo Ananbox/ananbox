@@ -53,6 +53,19 @@ static std::shared_ptr<anbox::Runtime> rt;
 static std::shared_ptr<anbox::graphics::Rect> frame = std::make_shared<anbox::graphics::Rect>();
 static std::shared_ptr<::Renderer> renderer_;
 static std::shared_ptr<anbox::network::PublishedSocketConnector> qemu_pipe_connector_;
+
+// anbox-core is linked into this library from a static archive, and the qemu
+// pipe processors are only ever called through a virtual interface, so nothing
+// else refers to them: without this the linker drops them and answers every
+// camera connection with NullMessageProcessor. Defined in
+// qemu/pipe_processors_link.cpp, which pulls the processors out of the archive;
+// the reference has to be strong, a weak one counts as satisfied and the
+// archive member is never extracted.
+extern "C" void guest_pipe_processor_keepalive();
+
+static void keep_pipe_processors_linked() {
+    guest_pipe_processor_keepalive();
+}
 static std::shared_ptr<anbox::input::Device> touch_;
 static ANativeWindow* native_window;
 static char path[255];
@@ -228,9 +241,15 @@ Java_com_github_ananbox_Anbox_initRuntime(
     touch_->set_abs_max(ABS_MT_TRACKING_ID, MAX_TRACKING_ID);
     touch_->set_prop_bit(INPUT_PROP_DIRECT);
 
-    // delete qemu_pipe if exists
-    std::string socket_file = anbox::utils::string_format("%s/qemu_pipe", path);
-    unlink(socket_file.c_str());
+    keep_pipe_processors_linked();
+
+    // Start the pipe server before the container: the kernel only reports the
+    // removal of an address to a listener that was bound when it was removed,
+    // and startContainer() reports a vanished qemu_pipe to the guest as a
+    // failed bind, after which the guest never recreates the socket. Listening
+    // up front means a stale socket left by a previous run is unlinked by the
+    // connector itself, and a socket that is still there (container restart
+    // without a new initRuntime()) is kept and served.
     qemu_pipe_connector_ =
             std::make_shared<anbox::network::PublishedSocketConnector>(
                     anbox::utils::string_format("%s/qemu_pipe", path), rt,

@@ -9,7 +9,9 @@ android {
 
     defaultConfig {
         applicationId "com.github.ananbox"
-        minSdk 23
+        // The camera backend uses the camera2 NDK (ACameraManager,
+        // AImageReader, ...), which is API 24.
+        minSdk 24
         //noinspection ExpiredTargetSdkVersion
         targetSdk 28
         versionCode 1

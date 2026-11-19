@@ -77,9 +77,18 @@ find_library( # Sets the name of the path variable.
 # can link multiple libraries, such as libraries you define in this
 # build script, prebuilt third-party libraries, or system libraries.
 
+# The guest's camera reaches the host over the qemu_pipe socket, handled by the
+# qemu pipe processors in anbox-core and by the NDK camera backend they use;
+# both have to be on this link line. The processors are only reached through a
+# virtual call, so libanbox.cpp refers to qemu/pipe_processors_link.cpp to pull
+# them out of the archive (see guest_pipe_processor_keepalive there).
 target_link_libraries( # Specifies the target library.
         anbox
         anbox-core
+        # The Android camera backend. anbox-core is static, so its own link
+        # dependencies do not reach this link line.
+        camera2ndk
+        mediandk
         android
         # Links the target library to the log library
         # included in the NDK.
