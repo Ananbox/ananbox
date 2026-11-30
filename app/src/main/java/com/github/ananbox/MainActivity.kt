@@ -134,6 +134,12 @@ class MainActivity : AppCompatActivity() {
         if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 1);
         }
+        // The NDK camera2 backend in libanbox opens the device's camera on
+        // behalf of the guest; without this the guest's 'connect' fails with
+        // ACAMERA_ERROR_PERMISSION_DENIED.
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), 2);
+        }
     }
 
     override fun onDestroy() {
